@@ -1,0 +1,354 @@
+#!/usr/bin/env bash
+# Copyrights to Andrea Bodei 2026-2036 www.andreabodei.com
+# VANTAGE / INFRA AI OU PROJECT NOTICE
+# Project-maintained VAPT integration by Andrea Bodei and INFRA AI OU for the
+# VANTAGE project under the European Commission DIGITAL programme.
+# AUTHORIZED USE ONLY: governments, companies, professionals, and other entities
+# may use these tools only with explicit permission to perform VAPT against each
+# specific target and only within the approved scope and rules of engagement.
+# This repository grants no explicit or implicit authorization to test any target.
+# Andrea Bodei, INFRA AI OU, the VANTAGE project, the DIGITAL programme, and the
+# European Commission disclaim responsibility for unauthorized use or misuse.
+# See PROJECT_NOTICE.md; applicable licenses and upstream notices remain authoritative.
+
+# Copyright (c) 2026-2036 Andrea Bodei <info at andreabodei.com>
+# Decrypt and extract the packaged EmailGrab archive, then run run_enumeration.sh.
+set -euo pipefail
+
+# INFRA_VAPT_BANNER_BEGIN
+# Keep the embedded banner on stderr so report stdout stays machine-readable.
+print_infra_vapt_banner() {
+    local infra_vapt_scanner=emailgrab
+    case "${VANTAGE_COMMAND_TOKEN:-${0##*/}}" in
+        emailgrab) infra_vapt_scanner="${VANTAGE_COMMAND_TOKEN:-${0##*/}}" ;;
+    esac
+    printf 'INFRA VAPT %s%s by Andrea Bodei www.andreabodei.com\n' "$infra_vapt_scanner" "${VANTAGE_COMMAND_VERSION:+ $VANTAGE_COMMAND_VERSION}" >&2
+}
+# INFRA_VAPT_BANNER_END
+
+ARCHIVE_NAME="0109684768"
+INFRA_LIB_DIR="/opt/infrascan/lib"
+ARCHIVE_PATH="${INFRA_LIB_DIR}/${ARCHIVE_NAME}"
+ARCHIVE_PATH_FALLBACK="${ARCHIVE_PATH}.7z"
+MANIFEST_PATH="${ARCHIVE_PATH}.manifest"
+INFRAUTH_PATH="/etc/infrascan/infrauth"
+TMP_ROOT="${TMPDIR:-/tmp}"
+
+usage() {
+  local cmd
+  cmd="$(basename "$0")"
+  cat <<EOF
+Copyright (c) 2026-2036 Andrea Bodei - info at andreabodei.com
+
+Usage:
+  ${cmd} [options] <target> [target ...] [options]
+  ${cmd} -h|--help
+
+  Options, including --full, may appear before or after targets.
+
+Description:
+  Decrypts the packaged EmailGrab archive, verifies its integrity manifest,
+  runs the bundled run_enumeration.sh workflow, and writes results according
+  to the runner options. By default, it scans original targets first, then
+  expands them with the private /opt/infrascan/bin/subdomain worker when it is
+  installed and scans discovered subdomains. The web phase also discovers
+  and crawls HTTP(S) services on nonstandard open ports. Every run writes
+  <normalized-target>.emails.txt and <normalized-target>.emails.json files
+  per original target.
+
+Arguments:
+  target
+      Required. One or more domains or URLs to enumerate.
+
+Options:
+  --output, -o FILE
+      Additional formatted report path. Both automatic email files are still
+      written and their reserved filenames cannot be used here.
+  --format FORMAT
+      Output format: txt, csv, or json.
+  --max-depth N
+      Maximum crawling depth for web extraction.
+  --max-pages N
+      Maximum pages to crawl.
+  --threads N
+      Number of crawler threads within each endpoint (default: 3).
+  --endpoint-workers N
+      Concurrent endpoint crawlers (default: 10; use 1 for serial crawling).
+  --delay N
+      Delay between requests in seconds.
+  --engines LIST
+      Comma-separated search engines.
+  --tools LIST
+      Replace the default tool set with this comma-separated list.
+      Include subdomains to retain automatic subdomain expansion.
+  --skip-tools LIST
+      Comma-separated tools to skip.
+      Outside --full, use --skip-tools subdomains to disable expansion.
+  --full
+      Reuse or create same-target domainscan reports, then run every enabled
+      email collector against each discovered subdomain after original targets.
+  --insecure
+      Disable TLS certificate verification for search engine requests.
+  --tor
+      Route scanner connections through Tor using torproxy and the Tor SOCKS
+      proxy at 127.0.0.1:9050.
+  --verbose, -v
+      Show verbose runner output.
+  --debug
+      Show debug runner output.
+  --silent
+      Use compact default output: copyright, progress bar, then results.
+  -h, --help, help
+      Show this help and exit without decrypting the archive.
+
+Automatic email-only output:
+  Every run writes <normalized-target>.emails.txt in the current directory for
+  each original target. It contains only sorted, deduplicated email addresses,
+  one per line. Discovered-subdomain results are included with their original
+  target. A scan with no email results creates an empty file.
+  The <normalized-target>.emails.json companion contains the same addresses,
+  their count, and per-email source attribution, including an empty list when
+  no emails are found. Both files are published into the launch directory.
+
+Web crawl and port-scan integration:
+  The web collector keeps HTTPS/443 and HTTP/80 as baseline crawl seeds. It
+  first reuses a valid same-target portscan JSON or HTML report
+  from the directory where emailgrab was launched; JSON is preferred when both
+  exist, and a valid empty report also skips a new scan. Otherwise it runs
+  a full 1-65535 TCP scan through /opt/infrascan/bin/portscan when executable,
+  falling back to the validated managed Nmap with -p-. Every open TCP port is
+  actively probed with both HTTP and HTTPS regardless of its service label,
+  and each responding endpoint is directory-crawled for webpage email addresses.
+
+Scanner report harvesting:
+  After collection, EmailGrab also folds in any e-mail addresses found in
+  same-target Webscan and Vulnscan reports present in the launch directory
+  (<target>.webscan.{json,html} and <target>.vulnscan.{json,html}). Discovered
+  addresses are merged into that target's <target>.emails.txt result and, when a
+  JSON EmailGrab report is written, into its "emails" array. This lets EmailGrab
+  reuse addresses surfaced by the other scanners (for example a contact address
+  seen while crawling, or one embedded in a vulnerability finding). Addresses in
+  the project's own and reserved example domains are ignored to reduce noise.
+
+Subdomain integration:
+  EmailGrab does not install the subdomain scanner itself. When the private
+  /opt/infrascan/bin/subdomain worker is executable, normal mode's default
+  subdomains module runs it as <scanner> <domain> --output <temporary-file>.
+  It then scans valid
+  discovered hosts with the enabled tools among web, whois, and webfinder.
+  If the private worker is unavailable, expansion is skipped and original-target
+  scanning continues. The names domainscan and subdomain are accepted as
+  aliases for the subdomains module.
+
+Full mode:
+  With --full, EmailGrab checks the launch directory for a content-validated
+  same-target domainscan JSON/TXT report before invoking a scanner. If none is
+  present, the private subdomain worker creates persistent <target>.domains.json and
+  <target>.domains.txt reports there. EmailGrab scans original targets first,
+  then runs the complete enabled email tool set on admin.example.com,
+  subdir.example.com, and every other valid discovered subdomain. Explicit
+  --tools and --skip-tools still control which email collectors are enabled;
+  --full itself always retains one domainscan expansion pass.
+
+Examples:
+  ${cmd} example.com
+  ${cmd} https://example.com
+  ${cmd} andreabodei.com haxor.ai infrascan.net
+  ${cmd} example.com --output reports/example-emails.txt
+  ${cmd} example.com --output reports/example-emails.csv --format csv
+  ${cmd} https://example.com --max-depth 2 --max-pages 10
+  ${cmd} example.com --tools subdomains,web,whois,webfinder
+  ${cmd} --full example.com
+  ${cmd} example.com --full
+  ${cmd} example.com --tools github
+  ${cmd} example.com --skip-tools subdomains
+EOF
+}
+
+die() {
+  echo "Error: $*" >&2
+  exit 1
+}
+
+need_cmd() {
+  command -v "$1" >/dev/null 2>&1
+}
+
+sha256_file() {
+  local path="$1"
+  if need_cmd sha256sum; then
+    sha256sum "$path" | awk '{print $1}'
+  elif need_cmd shasum; then
+    shasum -a 256 "$path" | awk '{print $1}'
+  elif need_cmd openssl; then
+    openssl dgst -sha256 "$path" | awk '{print $NF}'
+  else
+    return 1
+  fi
+}
+
+manifest_value() {
+  local manifest="$1"
+  local key="$2"
+  awk -F= -v target="$key" '$1 == target { print substr($0, index($0, "=") + 1); exit }' "$manifest"
+}
+
+manifest_file_hash() {
+  local manifest="$1"
+  local relative_path="$2"
+  awk -v target="$relative_path" '$1 == "critical_file" && $2 == target { print $3; exit }' "$manifest"
+}
+
+verify_archive_manifest() {
+  local archive="$1"
+  local manifest="$2"
+  local expected=""
+  local actual=""
+
+  [ -f "$manifest" ] || die "archive integrity manifest not found"
+  expected="$(manifest_value "$manifest" "archive_sha256")"
+  [[ "$expected" =~ ^[0-9a-fA-F]{64}$ ]] || die "archive manifest is invalid"
+  actual="$(sha256_file "$archive")" || die "failed to compute archive integrity hash"
+  [ "$actual" = "$expected" ] || die "archive integrity verification failed"
+}
+
+verify_extracted_file() {
+  local manifest="$1"
+  local relative_path="$2"
+  local extracted_path="$3"
+  local expected=""
+  local actual=""
+
+  [ -f "$extracted_path" ] || die "critical file not found after extraction: $relative_path"
+  expected="$(manifest_file_hash "$manifest" "$relative_path")"
+  [[ "$expected" =~ ^[0-9a-fA-F]{64}$ ]] || die "manifest is missing file hash for: $relative_path"
+  actual="$(sha256_file "$extracted_path")" || die "failed to hash extracted file: $relative_path"
+  [ "$actual" = "$expected" ] || die "integrity verification failed for: $relative_path"
+}
+
+derive_archive_password() {
+  local raw=""
+  local derived=""
+
+  [ -f "$INFRAUTH_PATH" ] && [ -r "$INFRAUTH_PATH" ] && [ ! -L "$INFRAUTH_PATH" ] || return 1
+  raw="$(env -i PATH=/usr/bin:/bin bash --noprofile --norc "$INFRAUTH_PATH" 2>/dev/null || true)"
+  raw="$(printf '%s' "$raw" | head -n 1 | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+  [ -n "$raw" ] || return 1
+  derived="${raw/www./info@}"
+  [ -n "$derived" ] || return 1
+  printf '%s\n' "$derived"
+}
+
+has_help_arg() {
+  local arg
+  for arg in "$@"; do
+    case "$arg" in
+      -h|--help|help)
+        return 0
+        ;;
+    esac
+  done
+  return 1
+}
+
+cleanup() {
+  if [ -n "${TMP_DIR:-}" ] && [ -d "${TMP_DIR:-}" ]; then
+    rm -rf -- "$TMP_DIR" >/dev/null 2>&1 || true
+  fi
+}
+
+# --- Harvest e-mail addresses from co-located scanner reports ----------------
+# EmailGrab's web phase already reuses a same-target portscan report from the
+# launch directory. When Webscan or Vulnscan reports for the same target are
+# also present there -- staged by the VAPTScan orchestrator, or left by an
+# earlier standalone scan in this directory -- fold every e-mail address they
+# contain into both automatic outputs, retaining source attribution and counts.
+# Use the shared IDN-aware extractor instead of filtering valid addresses with
+# a second ASCII-only regular expression. The helper uses only the stdlib.
+harvest_scanner_reports() {
+  local dir="$1"
+  [ -d "$dir" ] || return 0
+  /usr/bin/python3 "$SCANNER_DIR/scripts/email_result_merger.py" \
+    harvest-reports --directory "$dir"
+}
+
+if has_help_arg "$@"; then
+  print_infra_vapt_banner
+  usage
+  exit 0
+fi
+
+runtime_entry="$(/usr/bin/getent passwd aiuser 2>/dev/null || true)"
+runtime_uid="$(printf '%s\n' "$runtime_entry" | /usr/bin/awk -F: 'NR == 1 {print $3}')"
+if [[ -z "$runtime_uid" || "$(/usr/bin/id -u)" != "$runtime_uid" ||
+      "${VANTAGE_DISPATCHED:-0}" != 1 ]]; then
+  [[ -f /usr/bin/infra-scan-main && ! -L /usr/bin/infra-scan-main &&
+     -x /usr/bin/infra-scan-main ]] || {
+    printf 'emailgrab: trusted /usr/bin/infra-scan-main is not installed\n' >&2
+    exit 77
+  }
+  exec /usr/bin/infra-scan-main emailgrab "$@"
+fi
+unset runtime_entry runtime_uid
+
+print_infra_vapt_banner
+
+if [ "$#" -eq 0 ] || [ -z "${1:-}" ]; then
+  exit 0
+fi
+
+need_cmd 7z || die "7z not found"
+if ! need_cmd sha256sum && ! need_cmd shasum && ! need_cmd openssl; then
+  die "SHA-256 tool not found"
+fi
+
+ARCHIVE_TO_USE="$ARCHIVE_PATH"
+if [ ! -f "$ARCHIVE_TO_USE" ] && [ -f "$ARCHIVE_PATH_FALLBACK" ]; then
+  ARCHIVE_TO_USE="$ARCHIVE_PATH_FALLBACK"
+fi
+
+[ -f "$ARCHIVE_TO_USE" ] || die "scanner bundle not found"
+[ -r "$ARCHIVE_TO_USE" ] || die "scanner bundle is not readable"
+[ -r "$MANIFEST_PATH" ] || die "archive manifest is not readable"
+
+verify_archive_manifest "$ARCHIVE_TO_USE" "$MANIFEST_PATH"
+
+mkdir -p "$TMP_ROOT" 2>/dev/null || true
+TMP_DIR="$(mktemp -d "${TMP_ROOT%/}/emailgrab_XXXXXX")"
+trap cleanup EXIT INT TERM
+CALLER_CWD="${VANTAGE_RESULTS_DIR:-$(pwd -P)}"
+
+password="$(derive_archive_password || true)"
+[ -n "$password" ] || die "unable to derive archive password"
+
+if ! 7z x -t7z "-p${password}" -y "-o${TMP_DIR}" "$ARCHIVE_TO_USE" >/dev/null 2>&1; then
+  die "failed to decrypt scanner payload"
+fi
+unset password
+
+RUNNER_PATH=""
+if [ -x "$TMP_DIR/emailgrab/run_enumeration.sh" ]; then
+  RUNNER_PATH="$TMP_DIR/emailgrab/run_enumeration.sh"
+elif [ -x "$TMP_DIR/run_enumeration.sh" ]; then
+  RUNNER_PATH="$TMP_DIR/run_enumeration.sh"
+else
+  RUNNER_PATH="$(find "$TMP_DIR" -maxdepth 3 -type f -name run_enumeration.sh 2>/dev/null | head -n 1 || true)"
+fi
+[ -n "$RUNNER_PATH" ] || die "scanner payload is invalid"
+chmod +x "$RUNNER_PATH" >/dev/null 2>&1 || true
+
+SCANNER_DIR="$(cd "$(dirname "$RUNNER_PATH")" && pwd)"
+verify_extracted_file "$MANIFEST_PATH" "run_enumeration.sh" "$SCANNER_DIR/run_enumeration.sh"
+verify_extracted_file "$MANIFEST_PATH" "scripts/emailgrab.wrapper" "$SCANNER_DIR/scripts/emailgrab.wrapper"
+
+mkdir -p "$CALLER_CWD/reports" "$CALLER_CWD/logs"
+cd "$CALLER_CWD"
+runner_status=0
+bash "$RUNNER_PATH" "$@" || runner_status=$?
+# Fold any co-located Webscan/Vulnscan report e-mails into the results, then
+# preserve the runner's own exit status.
+if ! harvest_scanner_reports "$CALLER_CWD"; then
+  printf 'emailgrab: warning: could not merge co-located scanner reports\n' >&2
+fi
+exit "$runner_status"
+# Copyrights to Andrea Bodei 2026-2036 www.andreabodei.com

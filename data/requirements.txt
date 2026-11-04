@@ -1,0 +1,18 @@
+# VANTAGE / INFRA AI OU PROJECT NOTICE
+# Project-maintained VAPT integration by Andrea Bodei and INFRA AI OU for the
+# VANTAGE project under the European Commission DIGITAL programme.
+# AUTHORIZED USE ONLY: governments, companies, professionals, and other entities
+# may use these tools only with explicit permission to perform VAPT against each
+# specific target and only within the approved scope and rules of engagement.
+# This repository grants no explicit or implicit authorization to test any target.
+# Andrea Bodei, INFRA AI OU, the VANTAGE project, the DIGITAL programme, and the
+# European Commission disclaim responsibility for unauthorized use or misuse.
+# See PROJECT_NOTICE.md; applicable licenses and upstream notices remain authoritative.
+
+# Copyright (c) 2015-2025 Andrea Bodei - info@andreabodei.com
+# Version: 2.0.1.202510210253
+requests>=2.25.0
+beautifulsoup4>=4.9.0
+urllib3>=1.26.0
+lxml>=4.6.0
+EmailHarvester==2.0.1
