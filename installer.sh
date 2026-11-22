@@ -1,4 +1,16 @@
 #!/usr/bin/env bash
+# VANTAGE_VAPT_CONTAINER_DELEGATION: on a host this project is deployed as
+# its VAPT container (containers/delegate.sh); VAPT_NATIVE_INSTALL=1 forces native.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    __vapt_dir="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+    for __vapt_root in "$__vapt_dir" "$__vapt_dir/.." "$__vapt_dir/../.." "$__vapt_dir/../../.."; do
+        if [[ -f "$__vapt_root/containers/delegate.sh" && -f "$__vapt_root/containers/services.tsv" ]]; then
+            source "$__vapt_root/containers/delegate.sh" vapt-osint "$@"
+            break
+        fi
+    done
+    unset __vapt_dir __vapt_root
+fi
 # Copyrights to Andrea Bodei 2026-2036 www.andreabodei.com
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
     printf '%s\n' 'Copyrights to Andrea Bodei 2026-2036 www.andreabodei.com'
