@@ -1,3 +1,4 @@
+# Copyright (c) 2026-2036 Andrea Bodei — www.andreabodei.com
 # VANTAGE / INFRA AI OU PROJECT NOTICE
 # Project-maintained VAPT integration by Andrea Bodei and INFRA AI OU for the
 # VANTAGE project under the European Commission DIGITAL programme.
