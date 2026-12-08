@@ -716,7 +716,7 @@ All EmailGrab Python scripts and general dependencies use
 for dependency maintenance and the component interpreter for a read-only audit:
 
 ```bash
-sudo /home/spabam/Dropbox/Public/VANTAGE/VAPT/installer.sh --only INFO
+sudo /home/spabam/Dropbox/Public/VANTAGE/Security/VAPT/installer.sh --only INFO
 sudo -H -u aiuser /home/aiuser/.local/share/vantage/emailgrab/venv/bin/python -m pip check
 ```
 
@@ -739,7 +739,7 @@ passwd database and switches identity before creating the component environment
 or installing a package:
 
 ```text
-sudo /home/spabam/Dropbox/Public/VANTAGE/VAPT/installer.sh --only INFO
+sudo /home/spabam/Dropbox/Public/VANTAGE/Security/VAPT/installer.sh --only INFO
 ```
 
 Pip is always interpreter-bound (`/home/aiuser/.local/share/vantage/emailgrab/venv/bin/python -m pip`). Managed

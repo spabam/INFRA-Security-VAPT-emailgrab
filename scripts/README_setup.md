@@ -73,7 +73,7 @@ installation path.
 For maintenance of EmailGrab's scoped Python dependencies, use:
 
 ```bash
-sudo /home/spabam/Dropbox/Public/VANTAGE/VAPT/installer.sh --only INFO
+sudo /home/spabam/Dropbox/Public/VANTAGE/Security/VAPT/installer.sh --only INFO
 ```
 
 The workspace installer also creates or verifies the isolated

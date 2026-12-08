@@ -67,7 +67,7 @@ installer, which dispatches each operation as `aiuser`; do not create or activat
 a caller-owned or project-local environment:
 
 ```bash
-sudo /home/spabam/Dropbox/Public/VANTAGE/VAPT/installer.sh --only INFO
+sudo /home/spabam/Dropbox/Public/VANTAGE/Security/VAPT/installer.sh --only INFO
 ```
 
 ## Usage

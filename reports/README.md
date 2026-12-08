@@ -121,7 +121,7 @@ passwd database and switches identity before creating the component environment
 or installing a package:
 
 ```text
-sudo /home/spabam/Dropbox/Public/VANTAGE/VAPT/installer.sh --only INFO
+sudo /home/spabam/Dropbox/Public/VANTAGE/Security/VAPT/installer.sh --only INFO
 ```
 
 Pip is always interpreter-bound (`/home/aiuser/.local/share/vantage/emailgrab/venv/bin/python -m pip`). Managed
