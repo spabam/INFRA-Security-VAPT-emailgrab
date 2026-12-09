@@ -12,8 +12,8 @@
 
 # Copyright (c) 2015-2025 Andrea Bodei - info@andreabodei.com
 # Version: 2.0.1.202510210253
-requests>=2.25.0
+requests>=2.33.0
 beautifulsoup4>=4.9.0
-urllib3>=1.26.0
-lxml>=4.6.0
+urllib3>=2.8.0
+lxml>=6.1.0
 EmailHarvester==2.0.1
