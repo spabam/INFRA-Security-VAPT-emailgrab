@@ -14,7 +14,6 @@
 """Find target-domain email addresses in public GitHub code search results."""
 
 import argparse
-import csv
 import json
 import os
 import sys
@@ -310,7 +309,7 @@ class GitHubEmailChecker:
 
         if format_type == "csv":
             with output_path.open("w", newline="", encoding="utf-8") as handle:
-                writer = csv.writer(handle)
+                writer = common.csv_writer(handle)
                 writer.writerow(["Email", "Domain", "Source"])
                 for email in sorted(self.emails):
                     writer.writerow(

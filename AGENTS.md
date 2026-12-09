@@ -15,7 +15,6 @@ cannot hold a comment.
 
 emailgrab is published under the BSD 3-Clause License in `LICENSE` (since 2024):
 keep that licence text exactly as it is, with no notice or other licence added to it.
-<!-- Copyrights to Andrea Bodei 2026-2036 www.andreabodei.com -->
 
 ## Mandatory SAST check
 
@@ -49,3 +48,5 @@ sudo -u spabam sast -o /home/spabam/Dropbox/Public/VANTAGE/docs/reports/sast-rep
 
 The full rule is "Mandatory SAST check of code changes" in
 `/home/spabam/Dropbox/Public/VANTAGE/AGENTS.md`.
+
+<!-- Copyrights to Andrea Bodei 2026-2036 www.andreabodei.com -->

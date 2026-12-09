@@ -21,7 +21,7 @@ Version: 2.0.1.202510210253
 This script tests the working email finder tools to verify they can find valid emails.
 """
 
-import subprocess
+import subprocess  # nosec B404 -- subprocess runs fixed argument lists without a shell; see the calls below
 import sys
 import os
 from datetime import datetime
@@ -35,7 +35,8 @@ def run_tool(tool_name, command):
     print(f"{'='*60}")
     
     try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=120)
+        # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit -- argv lists built in main() from sys.executable and the sibling collectors, no shell
+        result = subprocess.run(command, capture_output=True, text=True, timeout=120)  # nosec B603 -- argv lists built in main() from sys.executable and the sibling collector scripts, no shell
         
         if result.returncode == 0:
             print(f"✅ {tool_name} completed successfully")

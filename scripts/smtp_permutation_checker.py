@@ -30,7 +30,7 @@ SAFETY:
 import argparse
 import json
 import smtplib
-import subprocess
+import subprocess  # nosec B404 -- subprocess runs fixed argument lists without a shell; see the calls below
 import sys
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Set
@@ -96,10 +96,13 @@ def parse_mx(dig_output: str) -> List[str]:
 
 def resolve_mx(domain: str, timeout: int = 10) -> List[str]:
     """Resolve MX hosts via dig/host (returns [] on failure)."""
+    if not common.is_safe_command_operand(domain):
+        return []
     for cmd in (["dig", "+short", "MX", domain],
                 ["host", "-t", "MX", domain]):
         try:
-            result = subprocess.run(cmd, capture_output=True, text=True,
+            # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit, python.lang.security.audit.dangerous-subprocess-use-tainted-env-args -- argv list without a shell; the domain passed is_safe_command_operand, so it cannot become an option
+            result = subprocess.run(cmd, capture_output=True, text=True,  # nosec B603 -- argv list, no shell; the domain passed is_safe_command_operand above
                                     timeout=timeout)
         except (OSError, subprocess.SubprocessError):
             continue

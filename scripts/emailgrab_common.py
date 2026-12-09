@@ -22,12 +22,62 @@ bogus TLD such as ``a|b`` validated). This module is the single source of truth
 for that logic; import it instead of re-declaring the pattern.
 """
 
+import csv
 import os
 import pwd
 import re
 import sys
 from pathlib import Path
-from typing import Iterable, List, Set, Tuple
+from typing import Any, Iterable, List, Set, TextIO, Tuple
+
+
+# A spreadsheet treats a cell that starts with one of these characters as a
+# formula. Collected values (emails, URLs, sources) come from target-controlled
+# pages and records, so a CSV report must not carry them as live formulas.
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe_cell(value: Any) -> str:
+    """Return ``value`` as text that a spreadsheet will not run as a formula."""
+    text = "" if value is None else str(value)
+    if text.startswith(_CSV_FORMULA_PREFIXES):
+        return "'" + text
+    return text
+
+
+class SafeCsvWriter:
+    """A ``csv.writer`` whose cells pass through :func:`csv_safe_cell`."""
+
+    def __init__(self, handle: TextIO, **kwargs: Any) -> None:
+        # Reviewed: every row goes through writerow below, which neutralises
+        # formula cells; defusedcsv is not a dependency of EmailGrab.
+        self._writer = csv.writer(handle, **kwargs)  # nosemgrep: python.lang.security.use-defusedcsv
+
+    def writerow(self, row: Iterable[Any]) -> Any:
+        return self._writer.writerow([csv_safe_cell(cell) for cell in row])
+
+    def writerows(self, rows: Iterable[Iterable[Any]]) -> None:
+        for row in rows:
+            self.writerow(row)
+
+
+def csv_writer(handle: TextIO, **kwargs: Any) -> SafeCsvWriter:
+    """Return a CSV writer that neutralises formula cells (CSV injection)."""
+    return SafeCsvWriter(handle, **kwargs)
+
+
+def is_safe_command_operand(value: str) -> bool:
+    """Return true when ``value`` can be passed to a CLI tool as an operand.
+
+    A domain or host taken from the command line is handed to ``dig``,
+    ``host`` and ``whois`` as a positional argument. A value that starts with
+    ``-`` would be read as an option instead (``dig -f FILE`` reads a batch
+    file), and whitespace or control characters never belong in a host name.
+    """
+    text = str(value or "")
+    return bool(text) and not text.startswith("-") and not any(
+        ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in text
+    )
 
 
 def require_dispatched_aiuser(label: str = "EmailGrab collector") -> bool:

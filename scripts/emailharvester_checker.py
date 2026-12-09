@@ -48,10 +48,9 @@ Use responsibly and in accordance with applicable laws and regulations.
 import sys
 import os
 import json
-import csv
 import argparse
 import time
-import subprocess
+import subprocess  # nosec B404 -- subprocess runs fixed argument lists without a shell; see the calls below
 from datetime import datetime
 from pathlib import Path
 from typing import Set, List, Dict, Optional
@@ -130,7 +129,7 @@ class EmailHarvesterChecker:
         """
         try:
             # Try to run emailharvester --help
-            result = subprocess.run(
+            result = subprocess.run(  # nosec B603 B607 -- fixed argv '--help' probe of the installed tool on the runtime PATH, no shell
                 ['emailharvester', '--help'],
                 capture_output=True,
                 text=True,
@@ -182,7 +181,8 @@ class EmailHarvesterChecker:
                     if self.verbose:
                         print(f"  📝 Trying command: {' '.join(cmd)}")
                     
-                    result = subprocess.run(
+                    # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit -- argv list without a shell; the only variable is the target domain passed as the value of -d
+                    result = subprocess.run(  # nosec B603 -- argv list, no shell; the domain is the value of -d, which the tool's parser cannot take as an option
                         cmd,
                         capture_output=True,
                         text=True,
@@ -271,7 +271,7 @@ class EmailHarvesterChecker:
     
     def save_txt(self, emails: Set[str]):
         """Save results as text file"""
-        with open(self.output_file, 'w') as f:
+        with open(self.output_file, 'w', encoding='utf-8') as f:
             f.write(f"# EmailHarvester Email Checker Results for {self.domain}\n")
             f.write(f"# Generated on: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
             f.write(f"# Copyright (c) 2015-2035 Andrea Bodei - info@andreabodei.com\n")
@@ -295,13 +295,13 @@ class EmailHarvesterChecker:
             'emails': sorted(list(emails))
         }
         
-        with open(self.output_file, 'w') as f:
+        with open(self.output_file, 'w', encoding='utf-8') as f:
             json.dump(data, f, indent=2)
     
     def save_csv(self, emails: Set[str]):
         """Save results as CSV file"""
-        with open(self.output_file, 'w', newline='') as f:
-            writer = csv.writer(f)
+        with open(self.output_file, 'w', newline='', encoding='utf-8') as f:
+            writer = common.csv_writer(f)
             writer.writerow(['# Copyright (c) 2015-2035 Andrea Bodei - info@andreabodei.com'])
             writer.writerow(['Email', 'Domain', 'Source'])
             

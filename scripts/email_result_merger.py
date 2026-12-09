@@ -14,7 +14,6 @@
 """Merge email finder output files with source attribution."""
 
 import argparse
-import csv
 import json
 import os
 import re
@@ -24,6 +23,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, Iterable, List, Set, Tuple
 
+from emailgrab_common import csv_writer
 from emailgrab_common import extract_emails as extract_text_emails
 
 
@@ -151,7 +151,7 @@ def cmd_export_csv(args: argparse.Namespace) -> int:
         print(f"error: invalid JSON in {args.sources_json}: {exc}", file=sys.stderr)
         return 2
 
-    writer = csv.writer(sys.stdout)
+    writer = csv_writer(sys.stdout)
     writer.writerow(["Email", "Source", "Target"])
     for email in sorted(source_map):
         writer.writerow([email, ",".join(source_map[email]), args.target])

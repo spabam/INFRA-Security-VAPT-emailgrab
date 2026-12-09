@@ -48,7 +48,6 @@ Use responsibly and in accordance with applicable laws and regulations.
 import sys
 import os
 import json
-import csv
 import argparse
 import time
 import requests
@@ -166,7 +165,8 @@ class WebEmailFinder:
             # file ourselves, with an explicit bound, and only parse it.
             rp = RobotFileParser()
             rp.set_url(robots_url)
-            response = requests.get(robots_url, timeout=self.timeout)
+            # Status codes are handled below per RFC 9309 (4xx allow, 401/403 deny).
+            response = requests.get(robots_url, timeout=self.timeout)  # nosemgrep: python.requests.best-practice.use-raise-for-status
             if response.status_code in (401, 403):
                 rp.disallow_all = True
             elif 400 <= response.status_code < 500:
@@ -263,7 +263,7 @@ class WebEmailFinder:
                                 print(f"    ✅ Found pattern: {pattern}")
                             break
                     
-                    time.sleep(0.5)  # Rate limiting
+                    time.sleep(0.5)  # nosemgrep: python.lang.best-practice.arbitrary-sleep -- rate limit requests to the target site
                     
                 except Exception as e:
                     if self.verbose:
@@ -295,7 +295,7 @@ class WebEmailFinder:
             if emails and self.verbose:
                 print(f"  📊 Found {len(emails)} emails on {page}")
             
-            time.sleep(1)  # Rate limiting
+            time.sleep(1)  # nosemgrep: python.lang.best-practice.arbitrary-sleep -- rate limit requests to the target site
         
         # Method 2: Search for common email patterns
         if self.verbose:
@@ -336,7 +336,7 @@ class WebEmailFinder:
     
     def save_txt(self, emails: Set[str]):
         """Save results as text file"""
-        with open(self.output_file, 'w') as f:
+        with open(self.output_file, 'w', encoding='utf-8') as f:
             f.write(f"# Web Email Finder Results for {self.domain}\n")
             f.write(f"# Generated on: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
             f.write(f"# Copyright (c) 2015-2035 Andrea Bodei - info@andreabodei.com\n")
@@ -361,13 +361,13 @@ class WebEmailFinder:
             'emails': sorted(list(emails))
         }
         
-        with open(self.output_file, 'w') as f:
+        with open(self.output_file, 'w', encoding='utf-8') as f:
             json.dump(data, f, indent=2)
     
     def save_csv(self, emails: Set[str]):
         """Save results as CSV file"""
-        with open(self.output_file, 'w', newline='') as f:
-            writer = csv.writer(f)
+        with open(self.output_file, 'w', newline='', encoding='utf-8') as f:
+            writer = common.csv_writer(f)
             writer.writerow(['# Copyright (c) 2015-2035 Andrea Bodei - info@andreabodei.com'])
             writer.writerow(['Email', 'Domain', 'Source'])
             

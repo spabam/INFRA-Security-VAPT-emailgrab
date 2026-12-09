@@ -1,3 +1,4 @@
+<!-- Copyrights to Andrea Bodei 2026-2036 www.andreabodei.com -->
 # Proprietary Software Licence
 
 Copyright © [2026] [Andrea Bodei www.andreabodei.com]. All rights reserved.
@@ -27,3 +28,5 @@ This Licence is subject to any rights and exceptions that applicable law makes n
 Subject to applicable law, the Owner may terminate this Licence by written notice if you materially breach its terms. Upon termination, you must stop using the Software and remove the copies under your control, except where applicable law permits or requires you to retain them.
 
 For modification requests, contact info@andreabodei.com.
+
+<!-- Copyrights to Andrea Bodei 2026-2036 www.andreabodei.com -->

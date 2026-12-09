@@ -96,7 +96,6 @@ import sys
 import logging
 import time
 import json
-import csv
 from typing import Set, List, Dict, Optional, Tuple
 from urllib.parse import urljoin, urlparse, urlunparse
 from urllib.robotparser import RobotFileParser
@@ -583,7 +582,7 @@ class EmailChecker:
             
             elif format == 'csv':
                 with open(output_file, 'w', newline='', encoding='utf-8') as f:
-                    writer = csv.writer(f)
+                    writer = common.csv_writer(f)
                     writer.writerow(['Email', 'URL', 'Domain'])
                     
                     for url, emails in results['url_emails'].items():

@@ -28,10 +28,9 @@ function so the behavior can be unit-tested without touching the network.
 """
 
 import argparse
-import csv
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 -- subprocess runs fixed argument lists without a shell; see the calls below
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -241,10 +240,13 @@ class ExtraSources:
         self._record(parse_soa_rname(soa_text, self.domain), "soa")
 
     def _run_dig(self, domain: str) -> Optional[str]:
+        if not common.is_safe_command_operand(domain):
+            return None
         for cmd in (["dig", "+short", "SOA", domain],
                     ["host", "-t", "SOA", domain]):
             try:
-                result = subprocess.run(cmd, capture_output=True, text=True,
+                # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit -- argv list without a shell; the domain passed is_safe_command_operand, so it cannot become an option
+                result = subprocess.run(cmd, capture_output=True, text=True,  # nosec B603 -- argv list, no shell; the domain passed is_safe_command_operand above
                                         timeout=self.timeout)
             except (OSError, subprocess.SubprocessError):
                 continue
@@ -333,7 +335,7 @@ def save_results(path: str, domain: str, emails: Set[str],
         )
     elif suffix == ".csv":
         with output.open("w", newline="", encoding="utf-8") as handle:
-            writer = csv.writer(handle)
+            writer = common.csv_writer(handle)
             writer.writerow(["Email", "Domain", "Source"])
             reverse: Dict[str, List[str]] = {}
             for source, addrs in source_map.items():

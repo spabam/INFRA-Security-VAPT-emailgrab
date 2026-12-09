@@ -16,4 +16,5 @@ requests>=2.33.0
 beautifulsoup4>=4.9.0
 urllib3>=2.8.0
 lxml>=6.1.0
+defusedxml>=0.7.1
 EmailHarvester==2.0.1

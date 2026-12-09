@@ -160,6 +160,22 @@ class CommonEmailTests(unittest.TestCase):
             [("report.txt", "txt"), ("report.json", "json")],
         )
 
+    def test_csv_writer_neutralises_formula_cells(self):
+        import io
+        buffer = io.StringIO()
+        writer = common.csv_writer(buffer)
+        writer.writerow(["=HYPERLINK(1)@x.test", "+1@x.test", "jane@x.test", 3])
+        self.assertEqual(
+            buffer.getvalue().splitlines(),
+            ["'=HYPERLINK(1)@x.test,'+1@x.test,jane@x.test,3"],
+        )
+
+    def test_command_operand_rejects_option_like_values(self):
+        self.assertTrue(common.is_safe_command_operand("example.com"))
+        self.assertFalse(common.is_safe_command_operand("-f/etc/passwd"))
+        self.assertFalse(common.is_safe_command_operand("a b.test"))
+        self.assertFalse(common.is_safe_command_operand(""))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -51,7 +51,6 @@ import sys
 import time
 import logging
 import json
-import csv
 from datetime import datetime
 from typing import List, Set, Dict, Optional, Tuple
 from urllib.parse import quote, urljoin
@@ -407,7 +406,7 @@ class SearchEmailChecker:
     def _export_csv(self, output_file: str) -> None:
         """Export results to CSV file."""
         with open(output_file, 'w', newline='', encoding='utf-8') as f:
-            writer = csv.writer(f)
+            writer = common.csv_writer(f)
             writer.writerow(['Email', 'Domain', 'Email_Domain'])
             
             for domain, emails in self.domain_emails.items():

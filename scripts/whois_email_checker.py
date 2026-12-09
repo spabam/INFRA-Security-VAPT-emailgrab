@@ -84,12 +84,11 @@ This tool is provided as-is for educational and security assessment purposes.
 Use responsibly and in accordance with applicable laws and regulations.
 """
 
-import subprocess
+import subprocess  # nosec B404 -- subprocess runs fixed argument lists without a shell; see the calls below
 import argparse
 import sys
 import logging
 import json
-import csv
 import socket
 from typing import Set, List, Dict, Optional
 from collections import defaultdict, Counter
@@ -214,11 +213,14 @@ class WhoisEmailChecker:
         Returns:
             Whois output text or None if failed
         """
+        if not common.is_safe_command_operand(target):
+            logger.error(f"Refusing whois target that is not a host name: {target!r}")
+            return None
         try:
             logger.info(f"Querying whois for: {target}")
             
             # Execute whois command
-            result = subprocess.run(
+            result = subprocess.run(  # nosec B603 B607 -- argv list, no shell; target passed is_safe_command_operand; whois comes from the runtime PATH
                 ['whois', target],
                 capture_output=True,
                 text=True,
@@ -399,7 +401,7 @@ class WhoisEmailChecker:
             
             elif format == 'csv':
                 with open(output_file, 'w', newline='', encoding='utf-8') as f:
-                    writer = csv.writer(f)
+                    writer = common.csv_writer(f)
                     writer.writerow(['Email', 'Source', 'Source_Type', 'Email_Domain'])
                     
                     # Add domain emails

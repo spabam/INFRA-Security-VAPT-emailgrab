@@ -11,7 +11,7 @@ import math
 import os
 from pathlib import Path
 import signal
-import subprocess
+import subprocess  # nosec B404 -- subprocess runs fixed argument lists without a shell; see the calls below
 import sys
 import tempfile
 import time
@@ -99,7 +99,8 @@ def start_endpoint(job, args):
     if args.tor:
         command.insert(0, "torproxy")
     with (args.output_dir / (job.stem + suffix)).open("wb") as log:
-        job.process = subprocess.Popen(
+        # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit -- argv list of the module's own checker script without a shell
+        job.process = subprocess.Popen(  # nosec B603 -- argv list of the module's own checker script, no shell; the URL is one operand built by web_service_discovery
             command, stdin=subprocess.DEVNULL, stdout=log,
             stderr=subprocess.STDOUT, start_new_session=True,
         )
@@ -114,7 +115,7 @@ def stop_endpoints(active, grace):
     while any(process.poll() is None for process in processes):
         if time.monotonic() >= deadline:
             break
-        time.sleep(0.05)
+        time.sleep(0.05)  # nosemgrep: python.lang.best-practice.arbitrary-sleep -- poll interval while child processes exit
     for process in processes:
         # Also kill descendants whose immediate parent already exited.
         signal_group(process, signal.SIGKILL)
@@ -260,7 +261,7 @@ def run_endpoints(args):
                 publish_status(args, len(jobs), *current_status, "running", progress)
                 last_status = current_status
             if pending or active:
-                time.sleep(0.05)
+                time.sleep(0.05)  # nosemgrep: python.lang.best-practice.arbitrary-sleep -- poll interval of the job scheduler loop
 
         if interrupted:
             stop_endpoints(active, args.kill_grace)

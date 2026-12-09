@@ -38,11 +38,12 @@ import shlex
 import ssl
 import sys
 import tempfile
-import xml.etree.ElementTree as ET
 from collections import namedtuple
 from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 from urllib.parse import urlsplit
+
+import defusedxml.ElementTree as SafeET
 
 import emailgrab_common as common
 
@@ -514,7 +515,7 @@ def _local_xml_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
-def _nmap_xml_matches_target(root: ET.Element, expected_target: str) -> bool:
+def _nmap_xml_matches_target(root: "xml.etree.ElementTree.Element", expected_target: str) -> bool:
     args = root.get("args", "")
     try:
         tokens = shlex.split(args)
@@ -545,7 +546,7 @@ def _nmap_xml_matches_target(root: ET.Element, expected_target: str) -> bool:
     return False
 
 
-def _nmap_xml_has_tcp_scan_evidence(root: ET.Element) -> bool:
+def _nmap_xml_has_tcp_scan_evidence(root: "xml.etree.ElementTree.Element") -> bool:
     """Return true only when native Nmap XML describes a TCP port scan."""
 
     for scan_info in root.findall("./scaninfo"):
@@ -575,8 +576,10 @@ def parse_nmap_xml(
     """Parse matching native Nmap XML, including a valid zero-host scan."""
 
     try:
-        root = ET.parse(path).getroot()
-    except (OSError, ET.ParseError, ValueError):
+        # The report is written by a scan of a target, so its parser must not
+        # expand entities or fetch DTDs: defusedxml rejects both.
+        root = SafeET.parse(path).getroot()
+    except (OSError, SafeET.ParseError, ValueError):
         return None
 
     if _local_xml_name(root.tag).lower() != "nmaprun":
@@ -844,7 +847,9 @@ def default_http_probe(url: str, timeout: float) -> bool:
                 context.set_alpn_protocols(["http/1.1"])
             except (AttributeError, NotImplementedError):
                 pass
-            connection = http.client.HTTPSConnection(
+            # Probing a target's own HTTPS service: its certificate is often
+            # self-signed, and only reachability is recorded, never trusted.
+            connection = http.client.HTTPSConnection(  # nosemgrep: python.lang.security.audit.httpsconnection-detected
                 connection_host,
                 port,
                 timeout=float(timeout),
@@ -968,25 +973,26 @@ def _atomic_write_lines(path: str, lines: Iterable[str]) -> None:
     destination = os.path.abspath(path)
     parent = os.path.dirname(destination) or os.getcwd()
     os.makedirs(parent, exist_ok=True)
-    handle = tempfile.NamedTemporaryFile(
-        mode="w",
-        encoding="utf-8",
-        dir=parent,
-        prefix="." + os.path.basename(destination) + ".",
-        suffix=".tmp",
-        delete=False,
-    )
-    temporary = handle.name
+    handle = None
     try:
-        with handle:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=parent,
+            prefix="." + os.path.basename(destination) + ".",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
             for line in lines:
                 handle.write(str(line).rstrip("\n") + "\n")
-        os.replace(temporary, destination)
+        # The with block has closed (and so flushed) the file here.
+        os.replace(handle.name, destination)
     except Exception:
-        try:
-            os.unlink(temporary)
-        except OSError:
-            pass
+        if handle is not None:
+            try:
+                os.unlink(handle.name)
+            except OSError:
+                pass
         raise
 
 
