@@ -16,6 +16,13 @@ cannot hold a comment.
 emailgrab is published under the BSD 3-Clause License in `LICENSE` (since 2024):
 keep that licence text exactly as it is, with no notice or other licence added to it.
 
+## VANTAGE workspace ownership
+
+Every file, directory and symbolic link in the VANTAGE checkout must be owned by
+`spabam:spabam`, including generated and hidden files, ignored paths and Git metadata.
+Run workspace writes as `spabam` whenever possible. After the last write, check both
+owner and group. Correct mismatches without following symbolic links, then verify again.
+
 ## Mandatory SAST check
 
 Every change to a file of code in this module (anything that runs or is
