@@ -87,6 +87,9 @@ Options:
   --full
       Reuse or create same-target domainscan reports, then run every enabled
       email collector against each discovered subdomain after original targets.
+      The number of discovered subdomains rescanned is capped by
+      EMAILGRAB_MAX_SUBDOMAIN_TARGETS (default 50, 0 disables the cap); all
+      discovered subdomains are still recorded.
   --insecure
       Disable TLS certificate verification for search engine requests.
   --tor
@@ -114,11 +117,14 @@ Web crawl and port-scan integration:
   The web collector keeps HTTPS/443 and HTTP/80 as baseline crawl seeds. It
   first reuses a valid same-target portscan JSON or HTML report
   from the directory where emailgrab was launched; JSON is preferred when both
-  exist, and a valid empty report also skips a new scan. Otherwise it runs
-  a full 1-65535 TCP scan through /opt/infrascan/bin/portscan when executable,
-  falling back to the validated managed Nmap with -p-. Every open TCP port is
-  actively probed with both HTTP and HTTPS regardless of its service label,
-  and each responding endpoint is directory-crawled for webpage email addresses.
+  exist, and a valid empty report also skips a new scan. Otherwise it scans
+  the common web-facing TCP ports through /opt/infrascan/bin/portscan when
+  executable (EMAILGRAB_WEB_PORT_SCAN, default --common), falling back to the
+  validated managed Nmap on the same bounded port list (EMAILGRAB_WEB_PORT_NMAP_SPEC);
+  a full 1-65535 scan per host, repeated for every discovered subdomain, could
+  make the phase run for hours. Every open TCP port found is actively probed
+  with both HTTP and HTTPS regardless of its service label, and each responding
+  endpoint is directory-crawled for webpage email addresses.
 
 Scanner report harvesting:
   After collection, EmailGrab also folds in any e-mail addresses found in

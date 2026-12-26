@@ -168,6 +168,25 @@ DELAY=1.0
 SEARCH_ENGINES="google,duckduckgo,yahoo"
 DEFAULT_TOOLS="subdomains,mail,web,whois,search,gpg,webfinder,github,extra,emailharvester,theharvester"
 SUBDOMAIN_EMAIL_TOOLS="web,whois,webfinder"
+# Web-crawl port discovery only needs the ports that actually serve HTTP(S).
+# A full 1-65535 TCP connect scan per host could run up to the whole tool
+# timeout each time, and it was repeated for the original target and for every
+# discovered subdomain in turn, so the osint/emailgrab phase could take hours
+# (and routinely hit the per-tool timeout). Scan the curated common-port set
+# instead -- it covers 80/443/8080/8443/8888/9090 -- and let the HTTP(S) probe
+# that follows confirm which open ports are web. Override with any tcp_scanner
+# selector, e.g. EMAILGRAB_WEB_PORT_SCAN="--range 1-1024".
+read -r -a WEB_PORT_SCAN_ARGS <<< "${EMAILGRAB_WEB_PORT_SCAN:---common}"
+# The Nmap fallback (used only when the managed portscan worker is unavailable
+# or produced no report) must stay bounded for the same reason: '-p-' scanned
+# all 65535 ports per host. Scan a curated web-facing port list instead.
+WEB_PORT_NMAP_SPEC="${EMAILGRAB_WEB_PORT_NMAP_SPEC:-80,81,443,2082,2083,2086,2087,2095,2096,3000,4443,5000,7001,7002,8000,8008,8080,8081,8088,8090,8181,8443,8888,9000,9080,9090,9200,9443}"
+# Upper bound on how many discovered subdomains are rescanned with the full
+# enabled tool set. Subdomain discovery can return hundreds of hosts (and
+# cybersquat-style permutations), and rescanning each one serially is what let
+# the phase run unbounded. 0 disables the cap. The original target is always
+# scanned and never counts against this limit.
+MAX_SUBDOMAIN_TARGETS="${EMAILGRAB_MAX_SUBDOMAIN_TARGETS:-50}"
 REQUESTED_TOOLS="$DEFAULT_TOOLS"
 SKIPPED_TOOLS=""
 SEARCH_INSECURE=false
@@ -592,7 +611,8 @@ show_usage() {
     echo "                         (default: $DEFAULT_TOOLS)"
     echo "  --skip-tools TOOLS     Comma-separated tools to skip from --tools/default"
     echo "  --full                 Reuse/run domainscan and run the full selected email"
-    echo "                         tool set on every discovered subdomain"
+    echo "                         tool set on every discovered subdomain (capped by"
+    echo "                         EMAILGRAB_MAX_SUBDOMAIN_TARGETS, default 50, 0=unlimited)."
     echo "  --insecure             Disable TLS certificate verification for search engine requests"
     echo "  --tor                  Route scanner connections through Tor using torproxy (127.0.0.1:9050)"
     echo "  --verbose, -v          Enable verbose output (disables silent mode)"
@@ -652,12 +672,15 @@ show_usage() {
     echo "  directory crawling, it looks in the launch directory for a valid same-target"
     echo "  portscan JSON or HTML report (JSON is preferred when both exist)."
     echo "  A valid matching report skips a new scan even when it contains no open ports."
-    echo "  Without a matching report, EmailGrab scans all ports 1-65535 through the"
-    echo "  private /opt/infrascan/bin/portscan worker, then falls back to the validated"
-    echo "  managed Nmap executable with -p-. Every open TCP port is"
-    echo "  actively probed with both HTTP and HTTPS regardless of its service label;"
-    echo "  every responding"
-    echo "  endpoint, including nonstandard ports, is crawled for webpage email addresses."
+    echo "  Without a matching report, EmailGrab scans the common web-facing TCP ports"
+    echo "  through the private /opt/infrascan/bin/portscan worker (EMAILGRAB_WEB_PORT_SCAN,"
+    echo "  default --common), then falls back to the validated managed Nmap executable on"
+    echo "  the same bounded port list (EMAILGRAB_WEB_PORT_NMAP_SPEC). A full 1-65535 scan"
+    echo "  per host, repeated for every discovered subdomain, made this phase run for"
+    echo "  hours; set EMAILGRAB_WEB_PORT_SCAN=\"--range 1-65535\" to restore it. Every open"
+    echo "  TCP port found is actively probed with both HTTP and HTTPS regardless of its"
+    echo "  service label; every responding endpoint, including nonstandard ports, is"
+    echo "  crawled for webpage email addresses."
     echo ""
     echo "DEFAULT TOOLS:"
     echo "  1. Subdomain Discovery - Uses /opt/infrascan/bin/subdomain,"
@@ -1514,11 +1537,21 @@ expand_targets_with_subdomains() {
             run_subdomain_discovery "$original" "$index"
             parsed_file="$(awk -F'\t' -v target="$(extract_domain "$original")" '$1 == target {print $4}' "$SUBDOMAIN_SUMMARY_FILE" | tail -n 1)"
             if [ -n "$parsed_file" ] && [ -f "$parsed_file" ]; then
+                local accepted=0 skipped=0
                 while IFS= read -r subdomain; do
                     [ -z "$subdomain" ] && continue
                     append_unique_line "$DISCOVERED_SUBDOMAINS_FILE" "$subdomain"
+                    if [ "$MAX_SUBDOMAIN_TARGETS" -gt 0 ] \
+                        && [ "$accepted" -ge "$MAX_SUBDOMAIN_TARGETS" ]; then
+                        skipped=$((skipped + 1))
+                        continue
+                    fi
                     append_unique_line "$EMAIL_SCAN_TARGETS_FILE" "$subdomain"
+                    accepted=$((accepted + 1))
                 done < "$parsed_file"
+                if [ "$skipped" -gt 0 ]; then
+                    print_warning "Subdomain rescan capped at ${MAX_SUBDOMAIN_TARGETS} host(s) for ${original}; ${skipped} further discovered subdomain(s) are recorded but not rescanned (raise EMAILGRAB_MAX_SUBDOMAIN_TARGETS, or 0 to disable)"
+                fi
             fi
             progress_update discovery
         fi
@@ -1936,12 +1969,12 @@ discover_web_open_ports() {
     fi
 
     if [ -n "$PORTSCAN_BIN" ] && [ -x "$PORTSCAN_BIN" ]; then
-        print_status "Scanning all 65535 TCP ports with $PORTSCAN_BIN (preferred)"
+        print_status "Scanning common web-facing TCP ports with $PORTSCAN_BIN (preferred)"
         (
             cd "$INVOCATION_DIR" || exit 125
             run_tool_with_log "$portscan_log" \
                 "$PORTSCAN_BIN" "$domain" \
-                --tcp-scanner --range 1-65535 --tcp-output-dir "$INVOCATION_DIR"
+                --tcp-scanner "${WEB_PORT_SCAN_ARGS[@]}" --tcp-output-dir "$INVOCATION_DIR"
         )
         scan_exit=$?
 
@@ -1964,13 +1997,13 @@ discover_web_open_ports() {
         return 1
     fi
 
-    nmap_args=(-Pn -sT --open -p- -oX "$nmap_xml")
+    nmap_args=(-Pn -sT --open -p "$WEB_PORT_NMAP_SPEC" -oX "$nmap_xml")
     if [[ "$domain" == *:* ]]; then
         nmap_args=(-6 "${nmap_args[@]}")
     fi
     nmap_args+=("$domain")
 
-    print_status "Scanning all 65535 TCP ports with nmap fallback"
+    print_status "Scanning common web-facing TCP ports with nmap fallback"
     run_tool_with_log "$nmap_log" "$nmap_bin" "${nmap_args[@]}"
     scan_exit=$?
 

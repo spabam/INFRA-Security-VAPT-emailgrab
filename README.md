@@ -337,8 +337,13 @@ later EmailGrab runs for the same target can reuse them. If the worker cannot
 produce a usable report, EmailGrab may try the validated managed Nmap
 executable while remaining `aiuser` in the same spool. If neither scanner is
 available, the crawler still uses its standard HTTPS/443 and HTTP/80 starting
-points. A new 1-65535 scan can take substantially longer than reusing an
-existing report.
+points. Port discovery scans only the common web-facing ports by default
+(`EMAILGRAB_WEB_PORT_SCAN`, default `--common`; the Nmap fallback uses
+`EMAILGRAB_WEB_PORT_NMAP_SPEC`): a full 1-65535 scan per host, repeated for
+every discovered subdomain, could make the phase run for hours. In `--full`
+mode the number of discovered subdomains that are rescanned is capped by
+`EMAILGRAB_MAX_SUBDOMAIN_TARGETS` (default 50, 0 disables the cap); all
+discovered subdomains are still recorded in the report.
 
 An explicit HTTP error explaining that plain HTTP was sent to an HTTPS port
 does not create a second, unusable crawl endpoint. Ordinary HTTP errors and
