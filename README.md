@@ -14,6 +14,17 @@ See PROJECT_NOTICE.md; applicable licenses and upstream notices remain authorita
 
 # Email Finder Suite
 
+## Authorization and target policy
+
+VANTAGE VAPT is operated only in **authorized engagements** — for military as
+well as corporate clients. The command-line tools apply **no target
+restriction**: they scan or attack whatever target the operator directs them
+at, and ensuring authorization for that target is the operator's
+responsibility. The sole target denylist — loopback/local addresses and the
+`andreabodei.com`, `infrascan.net` and `haxor.ai` domains (VANTAGE's own
+infrastructure) — is enforced **only in the MUUUUI web UI and its API**
+(Security → Remote Scans / Scanboard / Hackboard), never in the CLI.
+
 **Copyright (c) 2026-2036 Andrea Bodei - info at andreabodei.com**
 
 ## Summary
